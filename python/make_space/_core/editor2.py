@@ -9,7 +9,6 @@ import parso
 
 def _has_important_previous_sibling(node):
     """bool: Check if `node` has a sibling node that isn't just whitespace."""
-    print("STRTING IMPOjla,", node)
     if not node.parent:
         return False
 
@@ -17,22 +16,16 @@ def _has_important_previous_sibling(node):
 
     while leaf:
         if _is_special(leaf):
-            print("FOUND SPECIAL", leaf)
             return True
 
         leaf = leaf.get_previous_sibling()
 
     if _is_special(node.parent):
-        print("IS SPECIAL, skipping")
-        print(node)
-        print(node.parent)
         return False
 
     if isinstance(node.parent, python_tree.Function):
-        print("SKIPPPPP PARENT IS FUNCTION", node)
         return False
 
-    print("CUHECKING SIBLING", _has_important_previous_sibling(node.parent))
     return _has_important_previous_sibling(node.parent)
 
 
@@ -77,7 +70,10 @@ def _is_special(node):
         # Is a compound node that needs to be traversed
         return any(_is_special(child) for child in node.children)
 
-    return isinstance(node, (python_tree.Flow, python_tree.ExprStmt))
+    if isinstance(node, python_tree.Flow):
+        return True
+
+    return isinstance(node, python_tree.ExprStmt) and _is_generic_node(node)
 
 
 # PYTHONPATH=$PWD/python:$PYTHONPATH python -m unittest tests.test_format.Scenarios.test_single_control_flow
