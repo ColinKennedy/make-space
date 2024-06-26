@@ -11,7 +11,6 @@ def _has_important_previous_sibling(node):
     """bool: Check if `node` has a sibling node that isn't just whitespace."""
     print("STRTING IMPOjla,", node)
     if not node.parent:
-        print("NOT PARENT, stop")
         return False
 
     leaf = node.get_previous_sibling()
@@ -78,7 +77,7 @@ def _is_special(node):
         # Is a compound node that needs to be traversed
         return any(_is_special(child) for child in node.children)
 
-    return isinstance(node, (python_tree.Scope, python_tree.Flow, python_tree.ExprStmt))
+    return isinstance(node, (python_tree.Flow, python_tree.ExprStmt))
 
 
 # PYTHONPATH=$PWD/python:$PYTHONPATH python -m unittest tests.test_format.Scenarios.test_single_control_flow
