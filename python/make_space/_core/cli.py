@@ -121,6 +121,7 @@ def _fix(arguments: _Arguments) -> None:
         return
 
     count = 0
+    skipped = 0
 
     for path in arguments.paths:
         _LOGGER.debug('Reading "%s" path.', path)
@@ -128,7 +129,13 @@ def _fix(arguments: _Arguments) -> None:
         with open(path, "r", encoding="utf-8") as handler:
             text = handler.read()
 
-        formatted = formatter.make_space(text)
+        try:
+            formatted = formatter.make_space(text)
+        except RuntimeError:
+            skipped += 1
+            print(f'Skipped. Path "{path}" could not be parsed.')
+
+            continue
 
         if text != formatted:
             print(f"Fixing {path}")
@@ -138,10 +145,15 @@ def _fix(arguments: _Arguments) -> None:
 
         count += 1
 
-    if count:
+    if skipped or count:
         print()
+
+    if skipped:
+        print(f"{skipped} files were skipped.")
+
+    if count:
         print(f"{count} files were successfully fixed!")
-    else:
+    elif not skipped:
         print("All good! No issues were found.")
 
 
@@ -188,7 +200,7 @@ def _validate_arguments(arguments: _Arguments) -> _Arguments:
 
         return _Arguments(paths=[], stdin=True)
 
-    invalids: set[str] = set()
+    missing: set[str] = set()
     output: list[str] = []
 
     for path in arguments.paths:
@@ -200,12 +212,12 @@ def _validate_arguments(arguments: _Arguments) -> _Arguments:
                     if _is_python_source_code(name):
                         output.append(os.path.join(root, name))
         else:
-            invalids.add(path)
+            missing.add(path)
 
-    if not invalids:
+    if not missing:
         return _Arguments(paths=output, stdin=False)
 
-    raise exception.UserInputError(f'Invalid "{paths}" were found.')
+    raise exception.UserInputError(f'Paths {sorted(missing)} were not found on disk.')
 
 
 def _parse_arguments(text: list[str]) -> argparse.Namespace:

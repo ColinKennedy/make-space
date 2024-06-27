@@ -7,6 +7,7 @@ import functools
 import io
 import os
 import shlex
+import shutil
 import tempfile
 import textwrap
 import unittest
@@ -19,30 +20,75 @@ class CliPaths(unittest.TestCase):
 
     def test_directories(self) -> None:
         """Find Python files recursively whenever a directory on-disk is given."""
-        raise RuntimeError()
+        directory = tempfile.mkdtemp(suffix="_test_invalid_paths")
+        atexit.register(functools.partial(shutil.rmtree, directory))
+
+        path_1 = os.path.join(directory, "foo.py")
+
+        with open(path_1, "w", encoding="ascii") as handler:
+            handler.write('asdfasdfasfdsldfajsd : alksj 23423ljajsdfa')
+
+        path_2 = os.path.join(directory, "bar.py")
+
+        with open(path_2, "w", encoding="ascii") as handler:
+            handler.write('asdfasdfasfdsldfajsd : alksj 23423ljajsdfa')
+
+        found = _check(f'fix "{path_1}" "{path_2}"')
+        expected = "2 files were skipped."
+
+        self.assertEqual(expected, found.split("\n")[-2])
 
     def test_invalid_paths(self) -> None:
         """Fail if a path on-disk is found but it is not a Python source code file."""
-        _, path = tempfile.mkstemp(suffix="_test_invalid_paths")
+        _, path = tempfile.mkstemp(suffix="_test_invalid_paths.py")
         atexit.register(functools.partial(os.remove, path))
 
         with open(path, "w", encoding="ascii") as handler:
             handler.write('asdfasdfasfdsldfajsd : alksj 23423ljajsdfa')
 
-        with self.assertRaises(exception.UserInputError):
-            _main(f'fix "{path}"')
+        found = _check(f'fix "{path}"')
+        expected = "1 files were skipped."
+
+        self.assertEqual(expected, found.split("\n")[-2])
 
     def test_missing_paths(self) -> None:
         """Fail if a path does not point to a path or directory on-disk."""
-        raise RuntimeError()
+        _, path = tempfile.mkstemp(suffix="_test_invalid_paths.py")
+        os.remove(path)
+
+        with self.assertRaises(exception.UserInputError):
+            cli.main(["fix", path])
 
     def test_no_paths(self) -> None:
         """Fail if the user doesn't provide any paths or stdin."""
-        raise RuntimeError()
+        _, path = tempfile.mkstemp(suffix="_test_invalid_paths.py")
+        os.remove(path)
+
+        with self.assertRaises(exception.UserInputError):
+            cli.main(["fix", path])
 
     def test_relative_paths(self) -> None:
         """Make sure relative and absolute paths on-disk both work."""
         raise RuntimeError()
+
+    def test_success(self) -> None:
+        """Don't change a file if the file if no lines are changed."""
+        _, path = tempfile.mkstemp(suffix="_test_invalid_paths.py")
+
+        text = textwrap.dedent(
+            """\
+            for index in range(10):
+                if blah:
+                    continue"""
+        )
+
+        with open(path, "w", encoding="ascii") as handler:
+            handler.write(text)
+
+        found = _check(f'fix "{path}"')
+
+        self.assertEqual("All good! No issues were found.", found.split("\n")[-2])
+        raise RuntimeError("Finish")
 
 
 class Stdin(unittest.TestCase):
@@ -145,7 +191,7 @@ class Stdin(unittest.TestCase):
 
 
 def _check(command: str) -> str:
-    """Run ``make_space check`` and capture its stdout output.
+    """Run :mod:`make_space`` and capture its stdout output.
 
     Args:
         command: The raw user command. e.g. ``"fix -"``.

@@ -11,11 +11,18 @@ def make_space(text: str) -> str:
     Args:
         text: The Python source code to check.
 
+    Raises:
+        RuntimeError: If ``text`` could not be parsed.
+
     Returns:
         The original ``text`` but with extra newlines inserted.
 
     """
-    module = parso.parse(text)  # type: ignore
+    grammar = parso.load_grammar()
+    module = grammar.parse(text)  # type: ignore
+
+    if list(grammar.iter_errors(module)):
+        raise RuntimeError("Text could not be parsed.")
 
     for node in editor2.iter_all_children(module):
         if not editor2.is_control_flow_type(node):
