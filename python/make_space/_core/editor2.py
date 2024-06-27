@@ -7,8 +7,15 @@ import parso
 # TODO : Add type-hints
 
 
-def _has_important_previous_sibling(node):
-    """bool: Check if `node` has a sibling node that isn't just whitespace."""
+def _has_important_previous_sibling(node: tree.NodeOrLeaf) -> bool:
+    """Check if ``node`` has a sibling node that isn't just whitespace.
+
+    Args:
+        node:
+            The parso node to check. It could be a standalone node or a node
+            that's within another container :class:`parso.python.tree.PythonNode`.
+
+    """
     if not node.parent:
         return False
 
@@ -29,7 +36,40 @@ def _has_important_previous_sibling(node):
     return _has_important_previous_sibling(node.parent)
 
 
-def _is_docstring(node):
+def _is_control_flow_statement(node: tree.NodeOrLeaf) -> bool:
+    """Check if the node doesn't have a special class but still may need a newline.
+
+    Args:
+        node: A standalone or compound set of parso data to check.
+
+    Returns:
+        If ``node`` is control-flow related, return ``True``.
+
+    """
+    if isinstance(node, python_tree.Keyword) and node.value in (
+        "break",
+        "continue",
+        "return",
+        "yield",
+    ):
+        return True
+
+    if isinstance(node, python_tree.KeywordStatement) and node.keyword == "raise":
+        return True
+
+    return False
+
+
+def _is_docstring(node: tree.NodeOrLeaf) -> bool:
+    """Check if ``node`` is a Python docstring.
+
+    Args:
+        node: Some parso node to check.
+
+    Returns:
+        If ``node`` is a class, function, or module docstring, return ``True``.
+
+    """
     if not isinstance(node, python_tree.String):
         return False
 
@@ -53,12 +93,35 @@ def _is_docstring(node):
     return False
 
 
-def _is_first_child(node):
-    return node.parent.children[0] == node
+def _is_first_child(node: tree.NodeOrLeaf) -> bool:
+    """Check if ``node`` is the first non-whitespace child of some parent node.
+
+    Args:
+        node: The parso data to check. We assume it has a parent.
+
+    Returns:
+        If it's the first child return ``True``.
+
+    """
+    for child in node.parent.children:
+        if isinstance(child, python_tree.Newline):
+            continue
+
+        return child == node
+
+    return False
 
 
-def _is_special(node):
-    """bool: Check if `node` is an actual Python statement or compound that contains a statement."""
+def _is_special(node: tree.NodeOrLeaf) -> bool:
+    """Check if ``node`` is a Python statement or compound that contains a statement.
+
+    Args:
+        node: Some parso data to check / its children.
+
+    Returns:
+        If ``node`` or some inner child is special, return ``True``.
+
+    """
     if isinstance(node, python_tree.Newline):
         return False
 
@@ -66,19 +129,25 @@ def _is_special(node):
         return True
 
     if isinstance(node, python_tree.PythonNode):
-        print("CHECKING DOWN", node.children)
         # Is a compound node that needs to be traversed
         return any(_is_special(child) for child in node.children)
 
     if isinstance(node, python_tree.Flow):
         return True
 
-    return isinstance(node, python_tree.ExprStmt) and _is_generic_node(node)
+    return isinstance(node, python_tree.ExprStmt) and _is_control_flow_statement(node)
 
 
-# PYTHONPATH=$PWD/python:$PYTHONPATH python -m unittest tests.test_format.Scenarios.test_single_control_flow
+def _is_last_child(node: tree.NodeOrLeaf) -> bool:
+    """Check if ``node`` is the last non-whitespace child of some parent node.
 
-def _is_last_child(node):
+    Args:
+        node: The parso data to check. We assume it has a parent.
+
+    Returns:
+        If it's the last child return ``True``.
+
+    """
     for child in reversed(node.parent.children):
         if isinstance(child, python_tree.EndMarker):
             continue
@@ -88,7 +157,13 @@ def _is_last_child(node):
     return False
 
 
-def _remove_leading_newlines(node):
+def _remove_leading_newlines(node: tree.NodeOrLeaf) -> None:
+    """Delete any starting newline-related nodes from ``node``.
+
+    Args:
+        node: Some parso data to modify.
+
+    """
     index = 0
 
     for child in node.children:
@@ -102,7 +177,13 @@ def _remove_leading_newlines(node):
     node.children[:] = node.children[index:]
 
 
-def _remove_trailing_newlines(node):
+def _remove_trailing_newlines(node: tree.NodeOrLeaf) -> None:
+    """Delete any ending newline-related nodes from ``node``.
+
+    Args:
+        node: Some parso data to modify.
+
+    """
     index = -1
 
     for child in reversed(node.children):
@@ -116,22 +197,16 @@ def _remove_trailing_newlines(node):
     node.children[:] = node.children[:len(node.children) - index]
 
 
-def _is_generic_node(node):
-    """bool: Check if the node doesn't have a special class but still may need a newline."""
-    if isinstance(node, python_tree.Keyword) and node.value in (
-        "break",
-        "continue",
-        "return",
-        "yield",
-    ):
-        return True
-    elif isinstance(node, python_tree.KeywordStatement) and node.keyword == "raise":
-        return True
+def is_control_flow_type(node: tree.NodeOrLeaf) -> bool:
+    """Check if ``node`` is "control flow that influences Python's indentation".
 
-    return False
+    Args:
+        node: The parso data to check.
 
+    Returns:
+        If ``node`` ends in ``:`` and is control-flow related, return ``True``.
 
-def is_control_flow_type(node):
+    """
     if isinstance(
         node,
         (
@@ -146,13 +221,23 @@ def is_control_flow_type(node):
     ):
         return True
 
-    if _is_generic_node(node):
+    if _is_control_flow_statement(node):
         return True
 
     return False
 
 
+# TODO : Maybe combine with ``_is_last_child``?
 def is_last_child(node: tree.NodeOrLeaf) -> bool:
+    """Check if ``node`` is the last non-whitespace child of some parent node.
+
+    Args:
+        node: The parso data to check. We assume it has a parent.
+
+    Returns:
+        If it's the last child return ``True``.
+
+    """
     for child in reversed(node.parent.children):
         if isinstance(child, python_tree.Newline):
             continue
@@ -166,6 +251,15 @@ def is_last_child(node: tree.NodeOrLeaf) -> bool:
 
 
 def is_only_child(node: tree.NodeOrLeaf) -> bool:
+    """Check if ``node`` is the only non-whitespace related child.
+
+    Args:
+        node: Some parso data. We check the parent's children.
+
+    Returns:
+        If ``node`` is alone, return ``True``.
+
+    """
     children = [
         child
         for child in node.parent.children
@@ -178,6 +272,18 @@ def is_only_child(node: tree.NodeOrLeaf) -> bool:
 def iter_all_children(
     node: tree.NodeOrLeaf,
 ) -> typing.Generator[None, None, tree.NodeOrLeaf]:
+    """Find all parso nodes, starting at ``node``.
+
+    Note:
+        This function is inclusive. ``node`` is the first yielded value.
+
+    Args:
+        node: Some parso data to search within.
+
+    Yields:
+        The found nodes and child nodes, if any.
+
+    """
     stack = [node]
     seen: set[parso.Node] = set()
 
@@ -193,15 +299,28 @@ def iter_all_children(
             stack.extend(reversed(current.children))
 
 
-def set_leading_whitespace(node):
-    _remove_leading_newlines(node)
+def set_leading_whitespace(node: tree.NodeOrLeaf) -> None:
+    """Remove leading whitespace to ``node``. Re-add whitespace if needed.
+
+    Args:
+        node: The parso data to modify.
+
+    """
+    if hasattr(node, "children"):  # Consecutive keywords don't trigger this if-block
+        _remove_leading_newlines(node)
 
     if not _is_first_child(node) and not _has_important_previous_sibling(node):
         node.children.insert(0, python_tree.Newline("\n", (0, 0)))
 
 
 def set_whitespace(node: tree.NodeOrLeaf) -> None:
-    if _is_generic_node(node):
+    """Remove leading and trailing whitespace to ``node``. Re-add whitespace if needed.
+
+    Args:
+        node: The parso data to modify.
+
+    """
+    if _is_control_flow_statement(node):
         node = node.parent.parent
 
     set_leading_whitespace(node)
