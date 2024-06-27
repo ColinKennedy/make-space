@@ -69,7 +69,22 @@ class CliPaths(unittest.TestCase):
 
     def test_relative_paths(self) -> None:
         """Make sure relative and absolute paths on-disk both work."""
-        raise RuntimeError()
+        directory = tempfile.mkdtemp(suffix="_test_invalid_paths")
+        atexit.register(functools.partial(shutil.rmtree, directory))
+
+        path = os.path.join(directory, "foo.py")
+
+        with open(path, "w", encoding="ascii") as handler:
+            handler.write('asdfasdfasfdsldfajsd : alksj 23423ljajsdfa')
+
+        with _keep_cwd():
+            os.chdir(directory)
+
+            found = _check(f'fix "{path}"')
+
+        expected = "1 files were skipped."
+
+        self.assertEqual(expected, found.split("\n")[-2])
 
     def test_success(self) -> None:
         """Don't change a file if the file if no lines are changed."""
@@ -88,7 +103,6 @@ class CliPaths(unittest.TestCase):
         found = _check(f'fix "{path}"')
 
         self.assertEqual("All good! No issues were found.", found.split("\n")[-2])
-        raise RuntimeError("Finish")
 
 
 class Stdin(unittest.TestCase):
@@ -99,7 +113,9 @@ class Stdin(unittest.TestCase):
         with mock.patch("sys.stdin") as patch:
             patch.return_value = ""
 
-            cli.main("check -")
+            found = _check("check -")
+
+        self.assertEqual("All good! No issues were found.\n", found)
 
     def test_check_fail(self) -> None:
         """Fail ``make_space check`` if stdin is given text that needs newlines."""
@@ -113,16 +129,17 @@ class Stdin(unittest.TestCase):
             )
 
             found = _check("check -")
-            expected = textwrap.dedent(
-                """\
-                if True:
-                    thing.blah()
 
-                    return False
-                """
-            )
+        expected = textwrap.dedent(
+            """\
+            if True:
+                thing.blah()
 
-            self.assertEqual(expected, found)
+                return False
+            """
+        )
+
+        self.assertEqual(expected, found)
 
     def test_check_invalid(self) -> None:
         """Fail ``make_space check`` if stdin is given text that cannot be parsed."""
@@ -206,6 +223,22 @@ def _check(command: str) -> str:
         cli.main(shlex.split(command))
 
     return buffer.getvalue()
+
+
+@contextlib.contextmanager
+def _keep_cwd():
+    """Save the current ``$PWD`` and restore it later.
+
+    Yields:
+        A context that restores ``$PWD`` later.
+
+    """
+    original = os.getcwd()
+
+    try:
+        yield
+    finally:
+        os.chdir(original)
 
 
 def _main(command: str) -> None:

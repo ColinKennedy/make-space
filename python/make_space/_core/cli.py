@@ -143,7 +143,7 @@ def _fix(arguments: _Arguments) -> None:
             with open(path, "w", encoding="utf-8") as handler:
                 handler.write(formatted)
 
-        count += 1
+            count += 1
 
     if skipped or count:
         print()
@@ -159,9 +159,7 @@ def _fix(arguments: _Arguments) -> None:
 
 def _fix_stdin() -> None:
     """Read from a text stream and print back to stdout with the formatted lines."""
-    text = sys.stdin()
-
-    print(formatter.make_space(text))
+    print(formatter.make_space(sys.stdin))
 
 
 
