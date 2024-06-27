@@ -7,6 +7,8 @@ from make_space import formatter
 
 
 class Bugs(unittest.TestCase):
+    """Make sure certain bugs are fixed and work correctly."""
+
     def test_escaped_string(self) -> None:
         r"""Don't mess with statements that use \."""
         code = textwrap.dedent(

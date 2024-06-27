@@ -1,10 +1,9 @@
+"""Parse and edit Python source code to add extra newlines."""
+
 import typing
 
 from parso import tree
 from parso.python import tree as python_tree
-import parso
-
-# TODO : Add type-hints
 
 
 def _has_important_previous_sibling(node: tree.NodeOrLeaf) -> bool:
@@ -19,7 +18,7 @@ def _has_important_previous_sibling(node: tree.NodeOrLeaf) -> bool:
     if not node.parent:
         return False
 
-    leaf = node.get_previous_sibling()
+    leaf = node.get_previous_sibling()  # type: ignore
 
     while leaf:
         if _is_special(leaf):
@@ -99,11 +98,19 @@ def _is_first_child(node: tree.NodeOrLeaf) -> bool:
     Args:
         node: The parso data to check. We assume it has a parent.
 
+    Raises:
+        RuntimeError: If ``node`` has no parent.
+
     Returns:
         If it's the first child return ``True``.
 
     """
-    for child in node.parent.children:
+    parent = node.parent
+
+    if not parent:
+        raise RuntimeError(f'Node "{node}" has no parent.')
+
+    for child in parent.children:
         if isinstance(child, python_tree.Newline):
             continue
 
@@ -138,7 +145,7 @@ def _is_special(node: tree.NodeOrLeaf) -> bool:
     return isinstance(node, python_tree.ExprStmt) and _is_control_flow_statement(node)
 
 
-def _is_last_child(node: tree.NodeOrLeaf) -> bool:
+def _is_last_child(node: tree.BaseNode) -> bool:
     """Check if ``node`` is the last non-whitespace child of some parent node.
 
     Args:
@@ -148,7 +155,7 @@ def _is_last_child(node: tree.NodeOrLeaf) -> bool:
         If it's the last child return ``True``.
 
     """
-    for child in reversed(node.parent.children):
+    for child in reversed(_get_parent(node).children):
         if isinstance(child, python_tree.EndMarker):
             continue
 
@@ -157,7 +164,28 @@ def _is_last_child(node: tree.NodeOrLeaf) -> bool:
     return False
 
 
-def _remove_leading_newlines(node: tree.NodeOrLeaf) -> None:
+def _get_parent(node: tree.BaseNode) -> tree.BaseNode:
+    """Find the parent of ``node``.
+
+    Args:
+        node: The hierarchy parso data to query a parent for.
+
+    Raises:
+        ValueError: If ``node`` has no parent.
+
+    Returns:
+        The found parent.
+
+    """
+    parent = node.parent
+
+    if parent:
+        return parent
+
+    raise ValueError(f'Control flow "{node}" has no parent.')
+
+
+def _remove_leading_newlines(node: tree.BaseNode) -> None:
     """Delete any starting newline-related nodes from ``node``.
 
     Args:
@@ -177,7 +205,7 @@ def _remove_leading_newlines(node: tree.NodeOrLeaf) -> None:
     node.children[:] = node.children[index:]
 
 
-def _remove_trailing_newlines(node: tree.NodeOrLeaf) -> None:
+def _remove_trailing_newlines(node: tree.BaseNode) -> None:
     """Delete any ending newline-related nodes from ``node``.
 
     Args:
@@ -194,7 +222,7 @@ def _remove_trailing_newlines(node: tree.NodeOrLeaf) -> None:
 
         break
 
-    node.children[:] = node.children[:len(node.children) - index]
+    node.children[:] = node.children[: len(node.children) - index]
 
 
 def is_control_flow_type(node: tree.NodeOrLeaf) -> bool:
@@ -217,7 +245,7 @@ def is_control_flow_type(node: tree.NodeOrLeaf) -> bool:
             python_tree.WhileStmt,
             python_tree.WithStmt,
             python_tree.YieldExpr,
-        )
+        ),
     ):
         return True
 
@@ -228,7 +256,7 @@ def is_control_flow_type(node: tree.NodeOrLeaf) -> bool:
 
 
 # TODO : Maybe combine with ``_is_last_child``?
-def is_last_child(node: tree.NodeOrLeaf) -> bool:
+def is_last_child(node: tree.BaseNode) -> bool:
     """Check if ``node`` is the last non-whitespace child of some parent node.
 
     Args:
@@ -238,7 +266,7 @@ def is_last_child(node: tree.NodeOrLeaf) -> bool:
         If it's the last child return ``True``.
 
     """
-    for child in reversed(node.parent.children):
+    for child in reversed(_get_parent(node).children):
         if isinstance(child, python_tree.Newline):
             continue
 
@@ -250,7 +278,7 @@ def is_last_child(node: tree.NodeOrLeaf) -> bool:
     return False
 
 
-def is_only_child(node: tree.NodeOrLeaf) -> bool:
+def is_only_child(node: tree.BaseNode) -> bool:
     """Check if ``node`` is the only non-whitespace related child.
 
     Args:
@@ -262,16 +290,14 @@ def is_only_child(node: tree.NodeOrLeaf) -> bool:
     """
     children = [
         child
-        for child in node.parent.children
+        for child in _get_parent(node).children
         if not isinstance(child, python_tree.Newline)
     ]
 
     return children == [node]
 
 
-def iter_all_children(
-    node: tree.NodeOrLeaf,
-) -> typing.Generator[None, None, tree.NodeOrLeaf]:
+def iter_all_children(node: tree.BaseNode) -> typing.Iterator[tree.BaseNode]:
     """Find all parso nodes, starting at ``node``.
 
     Note:
@@ -285,7 +311,7 @@ def iter_all_children(
 
     """
     stack = [node]
-    seen: set[parso.Node] = set()
+    seen: set[tree.BaseNode] = set()
 
     while stack:
         current = stack.pop()
@@ -296,10 +322,14 @@ def iter_all_children(
         yield current
 
         if hasattr(current, "children"):
-            stack.extend(reversed(current.children))
+            stack.extend(
+                reversed(
+                    typing.cast(typing.Reversible[tree.BaseNode], current.children)
+                ),
+            )
 
 
-def set_leading_whitespace(node: tree.NodeOrLeaf) -> None:
+def set_leading_whitespace(node: tree.BaseNode) -> None:
     """Remove leading whitespace to ``node``. Re-add whitespace if needed.
 
     Args:
@@ -313,7 +343,7 @@ def set_leading_whitespace(node: tree.NodeOrLeaf) -> None:
         node.children.insert(0, python_tree.Newline("\n", (0, 0)))
 
 
-def set_whitespace(node: tree.NodeOrLeaf) -> None:
+def set_whitespace(node: tree.BaseNode) -> None:
     """Remove leading and trailing whitespace to ``node``. Re-add whitespace if needed.
 
     Args:
@@ -321,7 +351,8 @@ def set_whitespace(node: tree.NodeOrLeaf) -> None:
 
     """
     if _is_control_flow_statement(node):
-        node = node.parent.parent
+        parent = _get_parent(node)
+        node = _get_parent(parent)
 
     set_leading_whitespace(node)
 

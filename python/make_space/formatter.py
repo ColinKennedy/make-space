@@ -1,10 +1,21 @@
+"""Parse and edit Python source code to add extra newlines."""
+
 import parso
 
 from ._core import editor2
 
 
 def make_space(text: str) -> str:
-    module = parso.parse(text)
+    """Add whitespace to ``text`` for Python control flow nodes.
+
+    Args:
+        text: The Python source code to check.
+
+    Returns:
+        The original ``text`` but with extra newlines inserted.
+
+    """
+    module = parso.parse(text)  # type: ignore
 
     for node in editor2.iter_all_children(module):
         if not editor2.is_control_flow_type(node):
@@ -28,4 +39,4 @@ def make_space(text: str) -> str:
 
         editor2.set_whitespace(node)
 
-    return module.get_code()
+    return module.get_code()  # type: ignore
