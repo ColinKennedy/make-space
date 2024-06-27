@@ -3,6 +3,7 @@
 import argparse
 import logging
 import os
+import sys
 import typing
 
 from . import exception
@@ -17,10 +18,12 @@ class _Arguments(typing.NamedTuple):
 
     Attributes:
         paths: All Python source files to check / fix.
+        stdin: If ``True``, ``paths`` is ignored.
 
     """
 
     paths: list[str]
+    stdin: bool
 
 
 def _is_python_source_code(path: str) -> bool:
@@ -46,7 +49,7 @@ def _add_paths_argument(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "paths",
         nargs="+",
-        help="All of the files or folders to check / fix.",
+        help='All of the files or folders to check / fix. Use "-" to read from stdin.',
     )
 
 
@@ -72,7 +75,8 @@ def _check(arguments: _Arguments) -> None:
         arguments: Parsed user terminal settings.
 
     """
-    arguments = _validate(arguments.paths)
+    arguments = _validate_arguments(arguments)
+
     bads: set[str] = set()
 
     for path in arguments.paths:
@@ -109,7 +113,13 @@ def _fix(arguments: _Arguments) -> None:
         arguments: Parsed user terminal settings.
 
     """
-    arguments = _validate(arguments.paths)
+    arguments = _validate_arguments(arguments)
+
+    if arguments.stdin:
+        _fix_stdin()
+
+        return
+
     count = 0
 
     for path in arguments.paths:
@@ -135,6 +145,14 @@ def _fix(arguments: _Arguments) -> None:
         print("All good! No issues were found.")
 
 
+def _fix_stdin() -> None:
+    """Read from a text stream and print back to stdout with the formatted lines."""
+    text = sys.stdin()
+
+    print(formatter.make_space(text))
+
+
+
 def _set_main_log_level(count: int) -> None:
     """Show more logging messages if needed.
 
@@ -152,23 +170,28 @@ def _set_main_log_level(count: int) -> None:
     main_logger.setLevel(level - value)
 
 
-def _validate(paths: list[str]) -> _Arguments:
+def _validate_arguments(arguments: _Arguments) -> _Arguments:
     """Make sure ``paths`` exist on-disk and expand and directories recursively.
 
     Args:
-        paths: The relative / absolute paths on-disk to check or expand.
+        arguments: Parsed user terminal settings.
 
     Raises:
-        exception.UserInputError: If any file or directory in ``paths`` does not exist.
+        .UserInputError: If any file or directory in ``arguments.paths`` does not exist.
 
     Returns:
         The expanded paths.
 
     """
+    if arguments.paths == ["-"]:
+        _LOGGER.info("stdin mode is now enabled.")
+
+        return _Arguments(paths=[], stdin=True)
+
     invalids: set[str] = set()
     output: list[str] = []
 
-    for path in paths:
+    for path in arguments.paths:
         if os.path.isfile(path):
             output.append(path)
         elif os.path.isdir(path):
@@ -180,7 +203,7 @@ def _validate(paths: list[str]) -> _Arguments:
             invalids.add(path)
 
     if not invalids:
-        return _Arguments(paths=output)
+        return _Arguments(paths=output, stdin=False)
 
     raise exception.UserInputError(f'Invalid "{paths}" were found.')
 
@@ -223,4 +246,4 @@ def main(text: list[str]) -> None:
     """
     namespace = _parse_arguments(text)
     _set_main_log_level(namespace.verbose)
-    namespace.execute(_Arguments(paths=namespace.paths))
+    namespace.execute(_Arguments(paths=namespace.paths, stdin=False))
