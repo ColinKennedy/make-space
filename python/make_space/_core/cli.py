@@ -19,6 +19,7 @@ class _Arguments(typing.NamedTuple):
         paths: All Python source files to check / fix.
 
     """
+
     paths: list[str]
 
 
@@ -158,7 +159,7 @@ def _validate(paths: list[str]) -> _Arguments:
         paths: The relative / absolute paths on-disk to check or expand.
 
     Raises:
-        exception.UserInput: If any file or directory in ``paths`` does not exist.
+        exception.UserInputError: If any file or directory in ``paths`` does not exist.
 
     Returns:
         The expanded paths.
@@ -181,7 +182,7 @@ def _validate(paths: list[str]) -> _Arguments:
     if not invalids:
         return _Arguments(paths=output)
 
-    raise exception.UserInput(f'Invalid "{paths}" were found.')
+    raise exception.UserInputError(f'Invalid "{paths}" were found.')
 
 
 def _parse_arguments(text: list[str]) -> argparse.Namespace:

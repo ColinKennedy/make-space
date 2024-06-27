@@ -1,18 +1,16 @@
+- Get linting to pass
+- Get unittests to pass
+
 - partial buffer formatter
  - Format on-edit?
 
 
 Do TODO notes
 
-- pylint
-- pydocstyle
-- mypy
-- black
-
-- Make sure not to count comments as children
-
 - Remove prints
 - Clean up the code
+
+- rename editor2
 
 - Add the rest of the tests
 - Add more unittests
