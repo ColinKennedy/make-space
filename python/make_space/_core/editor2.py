@@ -1,5 +1,6 @@
 """Parse and edit Python source code to add extra newlines."""
 
+import collections
 import typing
 
 from parso import tree
@@ -109,6 +110,9 @@ def _is_first_child(node: tree.NodeOrLeaf) -> bool:
 
     if not parent:
         raise RuntimeError(f'Node "{node}" has no parent.')
+
+    if _is_control_flow_statement(node):
+        return not _get_previous_non_whitespace_sibling(node.parent)
 
     for child in parent.children:
         if isinstance(child, python_tree.Newline):
@@ -278,6 +282,36 @@ def is_last_child(node: tree.BaseNode) -> bool:
     return False
 
 
+def _get_previous_non_whitespace_sibling(node):
+    current = node
+
+    while current:
+        if not isinstance(current, python_tree.Newline):
+            print(f"DEBUGPRINT[10]: editor2.py:290: current={current}")
+            return current
+
+        current = current.get_previous_sibling()
+
+    return None
+
+
+def _set_leading_whitespace(node: tree.BaseNode) -> None:
+    """Remove leading whitespace to ``node``. Re-add whitespace if needed.
+
+    Args:
+        node: The parso data to modify.
+
+    """
+    if hasattr(node, "children"):  # Consecutive keywords don't trigger this if-block
+        _remove_leading_newlines(node)
+
+    if not _is_first_child(node) and not _has_important_previous_sibling(node):
+        if not hasattr(node, "children"):
+            node = node.parent
+
+        node.children.insert(0, python_tree.Newline("\n", (0, 0)))
+
+
 def is_only_child(node: tree.BaseNode) -> bool:
     """Check if ``node`` is the only non-whitespace related child.
 
@@ -288,6 +322,12 @@ def is_only_child(node: tree.BaseNode) -> bool:
         If ``node`` is alone, return ``True``.
 
     """
+    if _is_control_flow_statement(node):
+        if _get_previous_non_whitespace_sibling(node.parent):
+            return False
+
+        return True
+
     children = [
         child
         for child in _get_parent(node).children
@@ -329,34 +369,163 @@ def iter_all_children(node: tree.BaseNode) -> typing.Iterator[tree.BaseNode]:
             )
 
 
-def set_leading_whitespace(node: tree.BaseNode) -> None:
-    """Remove leading whitespace to ``node``. Re-add whitespace if needed.
-
-    Args:
-        node: The parso data to modify.
-
-    """
-    if hasattr(node, "children"):  # Consecutive keywords don't trigger this if-block
-        _remove_leading_newlines(node)
-
-    if not _is_first_child(node) and not _has_important_previous_sibling(node):
-        node.children.insert(0, python_tree.Newline("\n", (0, 0)))
+def _is_last_line(node: tree.BaseNode) -> bool:
+    pass
 
 
-def set_whitespace(node: tree.BaseNode) -> None:
-    """Remove leading and trailing whitespace to ``node``. Re-add whitespace if needed.
+def _is_compound(node: tree.BaseNode) -> bool:
+    _STATEMENT_MARKER = "simple_stmt"
+    print(sorted(dir(node)))
+    print(node)
+    print(node.type)
+    if not isinstance(node, python_tree.PythonNode):
+        return False
 
-    Args:
-        node: The parso data to modify.
+    child = node.children[1]
 
-    """
+    if not isinstance(child, python_tree.PythonNode):
+        return False
+
+    return child.type == _STATEMENT_MARKER
+
+
+
+class _Frame(typing.NamedTuple):
+    node: tree.BaseNode
+    index: int
+
+
+def _get_leading_index_for_whitespace(node: tree.BaseNode) -> list[_Frame]:
     if _is_control_flow_statement(node):
-        parent = _get_parent(node)
-        node = _get_parent(parent)
+        parent = node.parent
+        position_in_parent = parent.children.index(node)
 
-    set_leading_whitespace(node)
+        grand = parent.parent
+        position_in_grand = grand.children.index(parent)
 
-    _remove_trailing_newlines(node)
+        return [
+            _Frame(parent, position_in_parent),
+            _Frame(grand, position_in_grand),
+        ]
 
-    if not _is_last_child(node):
-        node.children.append(python_tree.Newline("\n", (0, 0)))
+    # if _is_compound(node.parent):
+    #     raise ValueError(node)
+    #     # NOTE: This might not actually be good enough for all edge cases. Revisit?
+    #     node = node.parent
+    #     index = node.parent.index(node)
+
+    parent = node.parent
+    position_in_parent = parent.children.index(node)
+
+    return [_Frame(parent, position_in_parent)]
+
+
+def _get_index_for_whitespace(node: tree.BaseNode) -> tuple[tree.BaseNode, int]:
+    parent = node.parent
+
+    try:
+        index = parent.children.index(node)
+    except IndexError:
+        for child in parent.children:
+            if isinstance(child, tree.PythonNode):
+                print("FOUND")
+
+        return [parent, index]
+
+    return [parent, index]
+
+
+def _has_leading_whitespace(frames):
+    node, index = frames[-1]
+    previous_node = node.children[index - 1]
+    count = 0
+
+    for child in reversed(previous_node.children):
+        if not isinstance(child, python_tree.Newline):
+            break
+
+        count += 1
+
+    return count >= 2
+
+
+def _clear_leading_whitespace(frames):
+    node, index = frames[-1]
+    previous_node = node.children[index - 1]
+    count = 0
+
+    for child in reversed(previous_node.children):
+        if not isinstance(child, python_tree.Newline):
+            break
+
+        count += 1
+
+    if count == 1:
+        # There's one (mandatory newline, don't delete it)
+        return
+
+    previous_node.children[:] = previous_node.children[:-1 * count]
+
+    # for node, index in frames:
+    #     if not hasattr(node, "children"):
+    #         continue
+    #
+    #     previous_node = node.children[index - 1]
+    #     # for child in reversed(node.children[:index + 1]):
+    #     #     if isinstance(node, python_tree.PythonNode):
+    #     #         for subchild in reversed(node.children):
+    #     #         raise RuntimeError()
+    #     #     elif isinstance(node, python_tree.Newline):
+    #     #         raise RuntimeError()
+    #     #
+    #     #     break
+    #
+    # # TODO : Check if off-by-one here
+    # print(f"DEBUGPRINT[7]: editor2.py:111: end={end}")
+    # print(f"DEBUGPRINT[5]: editor2.py:432: node={node}")
+    # print(f"DEBUGPRINT[6]: editor2.py:433: node.children[:end]={node.children[:end]}")
+    # for child in reversed(node.children[:end]):
+    #     print(f"DEBUGPRINT[4]: editor2.py:435: child={child}")
+    #     if isinstance(child, python_tree.Newline):
+    #         count += 1
+    #
+    #         continue
+    #
+    #     break
+    #
+    # leading_index = end - 1
+    # print(f"DEBUGPRINT[13]: editor2.py:444: leading_index={leading_index}")
+    #
+    # print(f"DEBUGPRINT[14]: editor2.py:447: count={count}")
+    # for _ in range(count):
+    #     print(f"DEBUGPRINT[12]: editor2.py:447: node.children={node.children}")
+    #     node.children.pop(leading_index)
+    #
+    # print(f"DEBUGPRINT[8]: editor2.py:447: node={node}")
+
+
+def set_whitespace(node: tree.BaseNode, allow_multiple_whitespace=False) -> None:
+    # """Remove leading and trailing whitespace to ``node``. Re-add whitespace if needed.
+    #
+    # Args:
+    #     node: The parso data to modify.
+    #
+    # """
+    parent = node.parent
+    frames = _get_leading_index_for_whitespace(node)
+
+    if not allow_multiple_whitespace:
+        _clear_leading_whitespace(frames)
+
+    if not _has_leading_whitespace(frames):
+        index = parent.children.index(node)
+        parent, index = _get_index_for_whitespace(node)
+        parent.children.insert(index, python_tree.Newline("\n", (0, 0)))
+
+    print(f"DEBUGPRINT[22]: editor2.py:525: node={node}")
+    # if not _is_last_line(node):
+    #     if not allow_multiple_whitespace:
+    #         _clear_leading_whitespace(parent, index)
+    #
+    #     if not _has_leading_whitespace(parent, index):
+    #         parent.children.insert(index, python_tree.Newline("\n", (0, 0)))

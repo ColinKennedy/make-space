@@ -5,6 +5,9 @@
  - Format on-edit?
 
 
+source /home/selecaoone/virtual_environments/make_space/bin/activate
+- Add an option to keep extra spaces. e.g. you can have 2+ space, just not 0
+
 Do TODO notes
 
 - Remove prints

@@ -258,16 +258,57 @@ class ControlExpressions(unittest.TestCase):
 class Scenarios(unittest.TestCase):
     """Various source-code and their expected "fixed" states."""
 
+    def test_indentation(self) -> None:
+        """Handle indented code the same as if it were not indented."""
+        code = textwrap.dedent(
+            """\
+                    for foo in bar:
+                        if thing:
+                            break
+                        if blah:
+                            more()
+                            continue
+
+
+                        print("FIZZ!")
+            """
+        )
+
+        expected = textwrap.dedent(
+            """\
+                    for foo in bar:
+                        if thing:
+                            break
+
+                        if blah:
+                            more()
+
+                            continue
+
+                        print("FIZZ!")
+            """
+        )
+
+        self.assertEqual(expected, formatter.make_space(code))
+
     def test_single_control_statement(self) -> None:
         """Make sure a function with 1 flow-statement does not add a newline."""
         code = textwrap.dedent(
             """
             def another():
+                more()
                 return 'asdf'
             """
         ).strip()
 
-        expected = code
+        expected = textwrap.dedent(
+            """
+            def another():
+                more()
+
+                return 'asdf'
+            """
+        ).strip()
 
         self.assertEqual(expected, formatter.make_space(code))
 
