@@ -1,0 +1,48 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "make-space"
+# Maturin reads this from Cargo.toml, our single release-version source.
+dynamic = ["version"]
+description = "Add blank lines around Python control flow"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { file = "LICENSE" }
+
+[project.urls]
+Source = "https://github.com/ColinKennedy/make-space"
+
+[tool.maturin]
+# Package the Rust executable as the `make-space` command. There is no Python API.
+bindings = "bin"
+strip = true
+
+# Everything below is for the Python in `scripts/`. The fixtures are messy on
+# purpose, so no tool may check them.
+[dependency-groups]
+dev = ["lapsed", "mypy", "privata", "ruff"]
+
+[tool.uv.dependency-groups]
+dev = { requires-python = ">=3.11" }
+
+[tool.deadcode]
+exclude = [".venv", "target", "tests/fixtures"]
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+disallow_any_explicit = true
+disallow_any_unimported = true
+exclude = ["^\\.venv/", "^target/", "^tests/fixtures/"]
+
+[tool.ruff]
+target-version = "py311"
+extend-exclude = ["tests/fixtures"]
+
+[tool.ruff.lint]
+extend-select = ["D"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"

@@ -1,0 +1,111 @@
+# make-space
+
+Add blank lines around Python control flow. A fast command, written in Rust.
+
+```python
+# Before                          # After
+def merge(sequences):             def merge(sequences):
+    result = []                       result = []
+    for item in sequences:
+        if not item:                  for item in sequences:
+            continue                      if not item:
+        result.append(item)                   continue
+    return result
+                                          result.append(item)
+
+                                      return result
+```
+
+It only adds or removes blank lines, never code, and its output is left alone by
+`black` and `ruff format`. For more examples, compare any `before.py` to its
+`after.py` in [tests/fixtures](tests/fixtures).
+
+## Usage
+
+```sh
+cargo install --path .  # or: pip install .
+
+make-space check .      # Report issues
+make-space fix .        # Fix them
+make-space fix -        # Read stdin, write stdout. Indented selections work, too
+```
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Nothing is wrong, or everything was fixed |
+| 1 | `check` found issues |
+| 2 | A file was skipped (e.g. invalid syntax), or bad arguments / configuration |
+
+## Rules
+
+Everything is on by default.
+
+| Code | Blank line... |
+| --- | --- |
+| `MS101` - `MS106` | before `for`, `if`, `match`, `try`, `while`, `with` |
+| `MS201` - `MS206` | after `for`, `if`, `match`, `try`, `while`, `with` |
+| `MS207`, `MS208` | after `def`, `class` (except one-liners) |
+| `MS301` - `MS305` | before `break`, `continue`, `raise`, `return`, `yield` |
+| `MS401` | not more than one, next to any of the above, in indented code |
+
+Turn it off for some code with `# fmt: off` / `# fmt: on`, or
+`# make-space: off` / `# make-space: on`.
+
+## Configuration
+
+Settings work like ruff's. All of them are optional:
+
+```toml
+[tool.make-space]
+select = ["ALL"]             # Codes or prefixes, e.g. "MS3"
+extend-select = []
+ignore = ["MS305"]           # The most specific selector wins; ties are ignored
+extend-exclude = ["*_pb2.py", "vendor"]  # Added to the default excludes
+exclude = [".venv", "build"] # Replaces the default excludes
+include = ["*.py"]
+respect-gitignore = true
+force-exclude = false        # Exclude even explicitly passed paths, e.g. by pre-commit
+
+[tool.make-space.per-file-ignores]
+"tests/*" = ["MS1"]
+```
+
+`--select`, `--ignore`, `--config`, and `--isolated` override the file.
+
+### Monorepos
+
+Each file uses the closest `pyproject.toml` that has a `[tool.make-space]` table.
+Packages without one use their parent folder's. To build on another file instead
+of replacing it, name it:
+
+```toml
+[tool.make-space]
+extend = "../../pyproject.toml"
+extend-exclude = ["generated"]
+```
+
+`extend-*` settings add to the inherited ones and other settings replace them.
+Globs are relative to the file that they're written in.
+
+## Development
+
+```sh
+cargo test
+cargo clippy --all-targets -- -D warnings
+cargo fmt --check
+
+# Make sure that real code keeps its meaning
+cargo build --release
+python scripts/check_corpus.py target/release/make-space
+
+# Check the Python in scripts/
+uv sync --only-group dev
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
+uv run --no-sync mypy --strict .
+uv run --no-sync deadcode .
+uv run --no-sync privata .
+```
+
+To add a test, make a `tests/fixtures/<name>/` folder with a `before.py`, an
+`after.py`, and optionally a `pyproject.toml`.
