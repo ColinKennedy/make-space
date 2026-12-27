@@ -10,6 +10,17 @@ description = "Add blank lines around Python control flow"
 readme = "README.md"
 requires-python = ">=3.8"
 license = { file = "LICENSE" }
+authors = [{ name = "Colin Kennedy", email = "colinvfx@gmail.com" }]
+keywords = ["blank-lines", "formatter", "python", "whitespace"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Software Development :: Quality Assurance",
+]
 
 [project.urls]
 Source = "https://github.com/ColinKennedy/make-space"

@@ -21,12 +21,12 @@ are, and never touches code. CI makes sure that it never fights with `autopep8`,
 `black`, `isort`, `ruff format`, or `yapf`.
 
 For more examples, compare any `before.py` to its `after.py` in
-[tests/fixtures](tests/fixtures).
+[tests/fixtures](https://github.com/ColinKennedy/make-space/tree/master/tests/fixtures).
 
 ## Usage
 
 ```sh
-cargo install --path .  # or: pip install .
+pip install make-space
 
 make-space check .      # Report issues
 make-space fix .        # Fix them
