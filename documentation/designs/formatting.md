@@ -9,9 +9,10 @@ rule against too many blank lines.
 - **Docstrings:** the gap below one is never touched.
 - **Comments:** those directly on top of a statement move with it. Deeper-indented
   ones stay with the block above. A detached comment's own blank line counts.
-- **Black / ruff compatibility:** 2 blank lines are added next to top-level
-  definitions, and one-line definitions (e.g. `@overload` stubs) may stay
-  together.
+- **Other formatters** must never undo our changes, which
+  `scripts/check_formatters.py` checks. That's why 2 blank lines are added next
+  to top-level definitions, and one-line definitions (e.g. `@overload` stubs) may
+  stay together.
 - **Indented selections** are parsed within a fake `if True:`, for editors.
 - **Invalid syntax** skips the file. tree-sitter very rarely rejects valid code.
 

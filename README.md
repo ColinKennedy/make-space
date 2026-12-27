@@ -17,8 +17,11 @@ def merge(sequences):             def merge(sequences):
 ```
 
 It only ever adds blank lines. It never removes them, no matter how many there
-are, and never touches code. `black` and `ruff format` leave its output alone. For more examples, compare any `before.py` to its
-`after.py` in [tests/fixtures](tests/fixtures).
+are, and never touches code. CI makes sure that it never fights with `autopep8`,
+`black`, `isort`, `ruff format`, or `yapf`.
+
+For more examples, compare any `before.py` to its `after.py` in
+[tests/fixtures](tests/fixtures).
 
 ## Usage
 
@@ -107,6 +110,9 @@ cargo fmt --check
 # Make sure that real code keeps its meaning
 cargo build --release
 python scripts/check_corpus.py target/release/make-space
+
+# Make sure that another formatter (or yapf-google, etc.) doesn't undo anything
+uv run --only-group formatters python scripts/check_formatters.py target/release/make-space black
 
 # Check the Python in scripts/
 uv sync --only-group dev

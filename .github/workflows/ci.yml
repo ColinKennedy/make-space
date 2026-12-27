@@ -74,6 +74,36 @@ jobs:
       - run: cargo build --locked --release
       - run: python scripts/check_corpus.py target/release/make-space
 
+  formatters:
+    name: No conflicts with ${{ matrix.formatter }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        formatter:
+          - autopep8
+          - black
+          - isort
+          - isort-black
+          - ruff
+          - yapf-facebook
+          - yapf-google
+          - yapf-pep8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+      - run: cargo build --locked --release
+      - run: >-
+          uv run --locked --only-group formatters
+          python scripts/check_formatters.py target/release/make-space
+          ${{ matrix.formatter }}
+
   package:
     name: Install with pip
     runs-on: ubuntu-latest
