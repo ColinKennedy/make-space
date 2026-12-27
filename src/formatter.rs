@@ -1,6 +1,6 @@
 //! Find where blank lines belong in Python source code and put them there.
 //!
-//! Only whole blank lines are ever added or removed, and only between two
+//! Whole blank lines are only ever added, never removed, and only between two
 //! statements, so the code's meaning cannot change.
 
 use std::ops::Range;
@@ -39,20 +39,10 @@ pub struct Formatted {
     pub diagnostics: Vec<Diagnostic>,
 }
 
-/// Replace `found` blank lines, which end just above line `line`, with `wanted`.
+/// Add `count` blank lines directly above the 0-based line `line`.
 struct Edit {
     line: usize,
-    found: usize,
-    wanted: usize,
-}
-
-/// The gap between two neighboring statements.
-struct Gap {
-    /// The 0-based line that blank lines go directly above. It's either the
-    /// lower statement or the first of the comments attached to it.
-    line: usize,
-    /// How many blank lines are there right now.
-    blanks: usize,
+    count: usize,
 }
 
 /// Fix the blank lines of `source`.
@@ -187,7 +177,7 @@ fn statements(body: Node<'_>) -> Vec<Node<'_>> {
         .collect()
 }
 
-/// Compare the blank lines between two neighbors to what `rules` ask for.
+/// Check if two neighbors need a blank line that isn't there, going by `rules`.
 fn check_pair(
     body: Node<'_>,
     above: Node<'_>,
@@ -205,29 +195,17 @@ fn check_pair(
         return None;
     }
 
-    let gap = find_gap(above, below, lines)?;
-    let is_module = body.kind() == "module";
-
-    let (rule, wanted) = if gap.blanks == 0 {
-        let rule = [before, after]
-            .into_iter()
-            .flatten()
-            .find(|rule| rules.contains(*rule))?;
-        // PEP 8 wants two blank lines around top-level functions and classes
-        let next_to_definition = is_definition(above) || is_definition(below);
-
-        (
-            rule,
-            if is_module && next_to_definition {
-                2
-            } else {
-                1
-            },
-        )
-    } else if gap.blanks > 1 && !is_module && rules.contains(Rule::TooManyBlankLines) {
-        (Rule::TooManyBlankLines, 1)
+    let line = find_missing_space(above, below, lines)?;
+    let rule = [before, after]
+        .into_iter()
+        .flatten()
+        .find(|rule| rules.contains(*rule))?;
+    // PEP 8 wants two blank lines around top-level functions and classes
+    let next_to_definition = is_definition(above) || is_definition(below);
+    let count = if body.kind() == "module" && next_to_definition {
+        2
     } else {
-        return None;
+        1
     };
 
     let start = below.start_position();
@@ -235,30 +213,24 @@ fn check_pair(
         rule,
         line: start.row + 1,
         column: start.column + 1,
-        message: describe(rule, wanted, gap.blanks),
-    };
-    let edit = Edit {
-        line: gap.line,
-        found: gap.blanks,
-        wanted,
+        message: describe(rule, count),
     };
 
-    Some((edit, diagnostic))
+    Some((Edit { line, count }, diagnostic))
 }
 
-fn describe(rule: Rule, wanted: usize, found: usize) -> String {
-    let plural = if wanted == 1 { "" } else { "s" };
+fn describe(rule: Rule, count: usize) -> String {
+    let plural = if count == 1 { "" } else { "s" };
 
     match rule {
         Rule::Before(statement) => format!(
-            "expected {wanted} blank line{plural} before `{}`",
+            "expected {count} blank line{plural} before `{}`",
             statement.keyword()
         ),
         Rule::After(statement) => format!(
-            "expected {wanted} blank line{plural} after `{}` block",
+            "expected {count} blank line{plural} after `{}` block",
             statement.keyword()
         ),
-        Rule::TooManyBlankLines => format!("too many blank lines ({found})"),
     }
 }
 
@@ -333,13 +305,14 @@ fn is_docstring(body: Node<'_>, first: Node<'_>) -> bool {
             .is_some_and(|child| matches!(child.kind(), "string" | "concatenated_string"))
 }
 
-/// Find where blank lines go between two statements.
+/// Find the 0-based line to add blank lines above, between two statements.
 ///
 /// Comments directly on top of `below` belong to it, so blank lines go above
 /// them. Deeper-indented comments still belong to the body of `above`, if any.
 ///
-/// Returns `None` if both statements share a line, e.g. `a = 1; return a`.
-fn find_gap(above: Node<'_>, below: Node<'_>, lines: &[&str]) -> Option<Gap> {
+/// Returns `None` if there is space already, no matter how much, or if both
+/// statements share a line, e.g. `a = 1; return a`.
+fn find_missing_space(above: Node<'_>, below: Node<'_>, lines: &[&str]) -> Option<usize> {
     let start = below.start_position();
     let first = last_line(above) + 1;
 
@@ -359,13 +332,9 @@ fn find_gap(above: Node<'_>, below: Node<'_>, lines: &[&str]) -> Option<Gap> {
         .take_while(|line| is_attached_comment(line))
         .count();
     let line = start.row - comments;
-    let blanks = lines[first..line]
-        .iter()
-        .rev()
-        .take_while(|line| is_blank(line))
-        .count();
+    let has_space = lines[first..line].last().is_some_and(|line| is_blank(line));
 
-    Some(Gap { line, blanks })
+    (!has_space).then_some(line)
 }
 
 /// Find the 0-based lines after `# fmt: off`, through the next `# fmt: on`.
@@ -428,15 +397,14 @@ fn apply(lines: &[&str], edits: &[Edit]) -> String {
     let mut next = 0;
 
     for edit in edits {
-        let kept_until = edit.line - edit.found;
-        output.extend(lines[next..kept_until].iter().copied());
+        output.extend(lines[next..edit.line].iter().copied());
 
-        let newline = if lines[kept_until - 1].ends_with("\r\n") {
+        let newline = if lines[edit.line - 1].ends_with("\r\n") {
             "\r\n"
         } else {
             "\n"
         };
-        output.push_str(&newline.repeat(edit.wanted));
+        output.push_str(&newline.repeat(edit.count));
         next = edit.line;
     }
 

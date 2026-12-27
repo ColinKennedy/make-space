@@ -50,11 +50,9 @@ pub enum Rule {
     Before(Statement),
     /// A blank line is needed below the (block or definition) statement.
     After(Statement),
-    /// Indented code has 2+ blank lines next to control flow.
-    TooManyBlankLines,
 }
 
-const CODES: [(Rule, &str); 20] = [
+const CODES: [(Rule, &str); 19] = [
     (Rule::Before(Statement::For), "MS101"),
     (Rule::Before(Statement::If), "MS102"),
     (Rule::Before(Statement::Match), "MS103"),
@@ -74,7 +72,6 @@ const CODES: [(Rule, &str); 20] = [
     (Rule::Before(Statement::Raise), "MS303"),
     (Rule::Before(Statement::Return), "MS304"),
     (Rule::Before(Statement::Yield), "MS305"),
-    (Rule::TooManyBlankLines, "MS401"),
 ];
 
 const EVERYTHING: &str = "ALL";
@@ -201,9 +198,9 @@ mod tests {
     #[test]
     fn specific_selectors_win() {
         assert_eq!(resolve(&["MS304"], &["MS3"]), ["MS304"]);
-        assert_eq!(resolve(&["MS4"], &["MS401"]), [""; 0]);
+        assert_eq!(resolve(&["MS1"], &["ALL"]).len(), 6);
         assert_eq!(resolve(&["MS304"], &["MS304"]), [""; 0]);
-        assert_eq!(resolve(&["ALL"], &["MS1", "MS2", "MS3"]), ["MS401"]);
+        assert_eq!(resolve(&["ALL"], &["MS1", "MS2", "MS3"]), [""; 0]);
     }
 
     #[test]

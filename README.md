@@ -16,8 +16,8 @@ def merge(sequences):             def merge(sequences):
                                       return result
 ```
 
-It only adds or removes blank lines, never code, and its output is left alone by
-`black` and `ruff format`. For more examples, compare any `before.py` to its
+It only ever adds blank lines. It never removes them, no matter how many there
+are, and never touches code. `black` and `ruff format` leave its output alone. For more examples, compare any `before.py` to its
 `after.py` in [tests/fixtures](tests/fixtures).
 
 ## Usage
@@ -46,7 +46,6 @@ Everything is on by default.
 | `MS201` - `MS206` | after `for`, `if`, `match`, `try`, `while`, `with` |
 | `MS207`, `MS208` | after `def`, `class` (except one-liners) |
 | `MS301` - `MS305` | before `break`, `continue`, `raise`, `return`, `yield` |
-| `MS401` | not more than one, next to any of the above, in indented code |
 
 Turn it off for some code with `# fmt: off` / `# fmt: on`, or
 `# make-space: off` / `# make-space: on`.

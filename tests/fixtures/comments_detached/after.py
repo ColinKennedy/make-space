@@ -7,5 +7,6 @@ def function():
 
     # A section
 
+
     # About the return
     return value

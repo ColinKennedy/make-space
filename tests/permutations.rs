@@ -90,20 +90,26 @@ fn format(source: &str) -> Formatted {
         .unwrap_or_else(|error| panic!("{error:#}\n---\n{source}"))
 }
 
-fn code_lines(text: &str) -> Vec<&str> {
-    text.lines()
-        .filter(|line| !line.trim().is_empty())
-        .collect()
+/// Check that `after` is `before` with nothing but empty lines added to it.
+fn only_adds_space(before: &str, after: &str) -> bool {
+    let mut remaining = before.split_inclusive('\n').peekable();
+
+    for line in after.split_inclusive('\n') {
+        if remaining.next_if_eq(&line).is_none() && !matches!(line, "\n" | "\r\n") {
+            return false;
+        }
+    }
+
+    remaining.next().is_none()
 }
 
 /// Check the properties that must hold for any input.
 fn check_invariants(source: &str) -> Formatted {
     let formatted = format(source);
 
-    assert_eq!(
-        code_lines(source),
-        code_lines(&formatted.text),
-        "only blank lines may change\n---\n{source}"
+    assert!(
+        only_adds_space(source, &formatted.text),
+        "only blank lines may be added\n---\n{source}"
     );
     assert_eq!(
         source != formatted.text,
@@ -140,8 +146,7 @@ fn check_container(container: &str, depth: usize) -> usize {
                 || FLOW.contains(&below);
 
             for (gap, has_blank) in GAPS {
-                let too_many = depth > 0 && (gap.starts_with("\n\n") || gap.ends_with("\n\n\n"));
-                let expected = needs_blank && (!has_blank || too_many);
+                let expected = needs_blank && !has_blank;
                 let body = indent(&format!("{above}\n{gap}{below}\n"), depth);
 
                 for newline in ["\n", "\r\n"] {
