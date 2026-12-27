@@ -207,7 +207,7 @@ fn excluded_and_ignored_files() {
             "pyproject.toml",
             "[tool.make-space]\n\
              extend-exclude = [\"generated\", \"*_pb2.py\"]\n\
-             per-file-ignores = { \"tests/*\" = [\"MS1\"] }\n",
+             per-file-ignores = { \"tests/**\" = [\"MS1\"] }\n",
         ),
     ]);
 
@@ -218,6 +218,57 @@ fn excluded_and_ignored_files() {
         ["generated/a.py"]
     );
     assert_eq!(reported(root.path(), &["build"]), ["build/a.py"]);
+}
+
+#[test]
+fn one_star_is_shallow_and_two_are_nested() {
+    let files = ["a.py", "src/a.py", "src/b/a.py", "src/b/c/a.py"];
+
+    for (pattern, matched) in [
+        ("*.py", &files[..]),
+        ("a.py", &files[..]),
+        ("src/*.py", &files[1..2]),
+        ("src/*/a.py", &files[2..3]),
+        ("src/**/*.py", &files[1..]),
+        ("src/**", &files[1..]),
+        ("**/b/*.py", &files[2..3]),
+        ("**/b/**", &files[2..]),
+    ] {
+        let unmatched: Vec<_> = files
+            .into_iter()
+            .filter(|file| !matched.contains(file))
+            .collect();
+
+        for (option, expected) in [
+            (format!("include = [\"{pattern}\"]"), matched),
+            (format!("exclude = [\"{pattern}\"]"), &unmatched[..]),
+            (
+                format!("per-file-ignores = {{ \"{pattern}\" = [\"ALL\"] }}"),
+                &unmatched[..],
+            ),
+        ] {
+            let configuration = format!("[tool.make-space]\n{option}\n");
+            let mut project_files = files.map(|file| (file, BAD)).to_vec();
+            project_files.push(("pyproject.toml", &configuration));
+            let root = project(&project_files);
+
+            assert_eq!(reported(root.path(), &["."]), expected, "{option}");
+        }
+    }
+}
+
+#[test]
+fn excluding_a_folder_excludes_everything_in_it() {
+    let root = project(&[
+        ("src/a.py", BAD),
+        ("src/b/c/a.py", BAD),
+        (
+            "pyproject.toml",
+            "[tool.make-space]\nexclude = [\"src/*\"]\n",
+        ),
+    ]);
+
+    assert_eq!(reported(root.path(), &["."]), [""; 0]);
 }
 
 #[test]

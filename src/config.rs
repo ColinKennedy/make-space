@@ -10,7 +10,7 @@ use std::path::{self, Component, Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use anyhow::{bail, Context, Result};
-use globset::{Glob, GlobSet, GlobSetBuilder};
+use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use serde::Deserialize;
 
 use crate::rules::{RuleSet, Selector};
@@ -89,7 +89,11 @@ impl Patterns {
         let mut builder = GlobSetBuilder::new();
 
         for pattern in patterns {
-            builder.add(Glob::new(pattern.as_ref())?);
+            // Keep `*` within one folder. Only `**` goes into subfolders
+            let glob = GlobBuilder::new(pattern.as_ref())
+                .literal_separator(true)
+                .build()?;
+            builder.add(glob);
         }
 
         Ok(Self {

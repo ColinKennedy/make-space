@@ -67,8 +67,19 @@ respect-gitignore = true
 force-exclude = false        # Exclude even explicitly passed paths, e.g. by pre-commit
 
 [tool.make-space.per-file-ignores]
-"tests/*" = ["MS1"]
+"tests/**" = ["MS1"]
 ```
+
+In file patterns, `*` stays within one folder and `**` goes into subfolders:
+
+| Pattern | Matches |
+| --- | --- |
+| `*_pb2.py`, `vendor` | That name, in any folder |
+| `src/*.py` | Files directly within `src` |
+| `src/**/*.py` | Files anywhere below `src` |
+
+Excluding a folder excludes everything in it, so `src/*` in `exclude` skips the
+subfolders of `src`, too.
 
 `--select`, `--ignore`, `--config`, and `--isolated` override the file.
 
