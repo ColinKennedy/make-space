@@ -23,11 +23,15 @@ are, and never touches code. CI makes sure that it never fights with `autopep8`,
 For more examples, compare any `before.py` to its `after.py` in
 [tests/fixtures](https://github.com/ColinKennedy/make-space/tree/master/tests/fixtures).
 
+## Installation
+
+Install the `make-space` executable from PyPI with `pip install make-space`.
+To build it from a checkout with Rust, run `cargo install --locked --path .`.
+Both install the same command.
+
 ## Usage
 
 ```sh
-pip install make-space
-
 make-space check .      # Report issues
 make-space fix .        # Fix them
 make-space fix -        # Read stdin, write stdout. Indented selections work, too
