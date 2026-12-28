@@ -1,0 +1,164 @@
+name: Release
+
+# A push to master is released if Cargo.toml has a version without a tag.
+# Pull requests that affect packaging only build, so that mistakes show early.
+on:
+  push:
+    branches: [master]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - Cargo.lock
+      - Cargo.toml
+      - pyproject.toml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  version:
+    name: Find the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      publish: ${{ steps.version.outputs.publish }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        shell: bash
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          publish=false
+          prerelease=false
+
+          if [[ "$GITHUB_EVENT_NAME" == push ]] && [[ -z "$(git tag --list "v$version")" ]]; then
+            publish=true
+          fi
+
+          if [[ "$version" == *-* ]]; then
+            prerelease=true
+          fi
+
+          {
+            echo "tag=v$version"
+            echo "publish=$publish"
+            echo "prerelease=$prerelease"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  ci:
+    name: CI
+    needs: version
+    if: needs.version.outputs.publish == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: version
+    if: needs.version.outputs.publish == 'true' || github.event_name == 'pull_request'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-latest
+            target: x86_64
+          - name: linux-aarch64
+            os: ubuntu-24.04-arm
+            target: aarch64
+          - name: macos-aarch64
+            os: macos-latest
+            target: aarch64
+          - name: macos-x86_64
+            os: macos-latest
+            target: x86_64
+          - name: windows-x86_64
+            os: windows-latest
+            target: x64
+          - name: sdist
+            os: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Build the wheel
+        if: matrix.name != 'sdist'
+        uses: PyO3/maturin-action@v1
+        with:
+          command: build
+          target: ${{ matrix.target }}
+          manylinux: auto
+          args: --release --locked --out dist
+      - name: Build the source distribution
+        if: matrix.name == 'sdist'
+        uses: PyO3/maturin-action@v1
+        with:
+          command: sdist
+          args: --out dist
+      - name: Install and run it
+        # The runner has another architecture
+        if: matrix.name != 'macos-x86_64'
+        shell: bash
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          python -m pip install dist/*
+          make-space --version | tee version.txt
+          grep -Fx "make-space ${TAG#v}" version.txt
+          printf 'a = 1\nif a:\n    pass\n' | make-space fix - | grep -c '^$'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Publish to PyPI and GitHub
+    needs: [version, ci, build]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/make-space/
+    permissions:
+      contents: write
+      # PyPI trusts this workflow, so there is no password or token to store
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          path: dist/
+          merge-multiple: true
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # Lets a release that failed halfway be run again
+          skip-existing: true
+      - name: Create the tag and the GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: >-
+          gh release create "$TAG" dist/*
+          --target "$GITHUB_SHA"
+          --title "$TAG"
+          --generate-notes
+          --prerelease="$PRERELEASE"

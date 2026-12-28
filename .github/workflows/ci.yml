@@ -1,0 +1,170 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  # A release runs this first
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  version:
+    name: Require a version bump
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+      - name: Compare the proposed release with the base branch
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          uv run --no-project --with packaging python - <<'PY'
+          import os
+          import subprocess
+          import tomllib
+          from pathlib import Path
+
+          from packaging.version import Version
+
+          base = os.environ["BASE"]
+          proposed = tomllib.loads(Path("Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+          version = Version(proposed)
+          if version.local:
+              raise SystemExit("PyPI does not accept local version identifiers.")
+          if subprocess.check_output(["git", "tag", "--list", f"v{proposed}"]):
+              raise SystemExit(f"v{proposed} is already tagged. Bump the version in Cargo.toml.")
+
+          # The initial release introduces Cargo.toml.
+          if subprocess.check_output(["git", "ls-tree", base, "--", "Cargo.toml"]):
+              manifest = subprocess.check_output(["git", "show", f"{base}:Cargo.toml"], text=True)
+              previous = Version(tomllib.loads(manifest)["package"]["version"])
+              if version <= previous:
+                  raise SystemExit(
+                      f"Cargo.toml version {proposed} must be greater than {previous}. "
+                      "Bump it and run cargo build to update Cargo.lock."
+                  )
+          PY
+
+  rust:
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - if: runner.os == 'Linux'
+        run: |
+          cargo install --locked --debug --path . --root "$RUNNER_TEMP/install"
+          "$RUNNER_TEMP/install/bin/make-space" --version
+
+  python:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ruff check
+            command: ruff check .
+          - name: ruff format
+            command: ruff format --check .
+          - name: mypy --strict
+            command: mypy --strict .
+          - name: lapsed (deadcode)
+            command: deadcode .
+          - name: privata
+            command: privata .
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv run --locked --only-group dev ${{ matrix.command }}
+
+  corpus:
+    name: Format the standard library
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: cargo build --locked --release
+      - run: python scripts/check_corpus.py target/release/make-space
+
+  formatters:
+    name: No conflicts with ${{ matrix.formatter }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        formatter:
+          - autopep8
+          - black
+          - isort
+          - isort-black
+          - ruff
+          - yapf-facebook
+          - yapf-google
+          - yapf-pep8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+      - run: cargo build --locked --release
+      - run: >-
+          uv run --locked --only-group formatters
+          python scripts/check_formatters.py target/release/make-space
+          ${{ matrix.formatter }}
+
+  package:
+    name: Install with pip
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install .
+      - run: make-space --version

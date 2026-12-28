@@ -1,0 +1,31 @@
+[package]
+name = "make-space"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Add blank lines around Python control flow"
+repository = "https://github.com/ColinKennedy/make-space"
+readme = "README.md"
+exclude = ["/.github", "/documentation"]
+
+[dependencies]
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive"] }
+globset = "0.4.22"
+ignore = "0.4.35"
+rayon = "1.12.0"
+serde = { version = "1.0.230", features = ["derive"] }
+toml = "1.2.3"
+tree-sitter = "0.27.3"
+tree-sitter-python = "0.25.0"
+
+[dev-dependencies]
+pretty_assertions = "1.4.1"
+tempfile = "3.27.0"
+
+# The parser is slow enough without optimization to dominate the tests
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = true

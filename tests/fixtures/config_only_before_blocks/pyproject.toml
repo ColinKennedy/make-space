@@ -1,0 +1,2 @@
+[tool.make-space]
+select = ["MS1"]

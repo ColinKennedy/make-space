@@ -1,0 +1,3 @@
+[tool.make-space]
+select = ["MS3"]
+ignore = ["MS305"]
