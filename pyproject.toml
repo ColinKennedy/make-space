@@ -33,7 +33,7 @@ strip = true
 # Everything below is for the Python in `scripts/`. The fixtures are messy on
 # purpose, so no tool may check them.
 [dependency-groups]
-dev = ["lapsed", "mypy", "privata", "ruff"]
+dev = ["lapsed", "mypy", "privatable~=0.16.1", "ruff"]
 # What `scripts/check_formatters.py` compares against
 formatters = ["autopep8", "black", "isort", "ruff", "yapf"]
 
