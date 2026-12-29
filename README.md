@@ -126,6 +126,7 @@ uv run --no-sync mypy --strict .
 uv run --no-sync deadcode .
 uv run --no-sync privata .
 uv run --no-sync wanna-split .
+cargo run --release -- check .
 ```
 
 To add a test, make a `tests/fixtures/<name>/` folder with a `before.py`, an
