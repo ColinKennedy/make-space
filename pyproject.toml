@@ -33,7 +33,13 @@ strip = true
 # Everything below is for the Python in `scripts/`. The fixtures are messy on
 # purpose, so no tool may check them.
 [dependency-groups]
-dev = ["lapsed", "mypy", "privatable~=0.16.1", "ruff"]
+dev = [
+    "lapsed",
+    "mypy",
+    "privatable~=0.16.1",
+    "ruff",
+    "wanna-split~=0.1.2",
+]
 # What `scripts/check_formatters.py` compares against
 formatters = ["autopep8", "black", "isort", "ruff", "yapf"]
 
@@ -60,3 +66,6 @@ extend-select = ["D"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
+
+[tool.wanna-split]
+extend-exclude = ["tests/fixtures"]

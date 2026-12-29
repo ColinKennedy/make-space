@@ -43,6 +43,20 @@ class _Source(typing.NamedTuple):
     text: str
 
 
+def _create_parser() -> argparse.ArgumentParser:
+    """Describe the command-line options of this script."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", type=pathlib.Path, help="The make-space executable.")
+    parser.add_argument(
+        "--corpus",
+        type=pathlib.Path,
+        default=pathlib.Path(sysconfig.get_path("stdlib")),
+        help="A folder of Python code. It is only read. Default: the standard library.",
+    )
+
+    return parser
+
+
 def _parse_arguments(text: tuple[str, ...]) -> tuple[pathlib.Path, pathlib.Path]:
     """Find the command to test and the folder of Python code to test it on.
 
@@ -53,15 +67,7 @@ def _parse_arguments(text: tuple[str, ...]) -> tuple[pathlib.Path, pathlib.Path]
         The absolute path of the command, and the folder.
 
     """
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", type=pathlib.Path, help="The make-space executable.")
-    parser.add_argument(
-        "--corpus",
-        type=pathlib.Path,
-        default=pathlib.Path(sysconfig.get_path("stdlib")),
-        help="A folder of Python code. It is only read. Default: the standard library.",
-    )
-    namespace = parser.parse_args(text)
+    namespace = _create_parser().parse_args(text)
 
     return namespace.command.resolve(), namespace.corpus
 
