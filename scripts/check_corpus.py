@@ -75,10 +75,8 @@ def _parse_arguments(text: tuple[str, ...]) -> tuple[pathlib.Path, pathlib.Path]
 def _dump(text: str) -> str:
     """Describe the meaning of ``text``, without its line numbers.
 
-    Raises:
-        SyntaxError: If ``text`` is not valid Python.
-        ValueError: If ``text`` has null bytes.
-
+    ``ast.parse`` raises ``SyntaxError`` if ``text`` is not valid Python, and may
+    raise ``ValueError`` if ``text`` has null bytes.
     """
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
