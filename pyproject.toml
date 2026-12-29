@@ -38,6 +38,7 @@ dev = [
     "mypy",
     "privatable~=0.16.1",
     "ruff",
+    "tach-signatures",
     "wanna-split~=0.1.2",
 ]
 # What `scripts/check_formatters.py` compares against

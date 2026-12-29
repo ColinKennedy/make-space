@@ -1,0 +1,8 @@
+# The Python here is only scripts. Their entry points are what CI calls, so those
+# are the public API which tach-signatures and deadcode check.
+source_roots = ["scripts"]
+
+# Lets CI run each script from the command line.
+[[interfaces]]
+from = ["check_corpus", "check_formatters", "check_release_policy"]
+expose = ["main"]

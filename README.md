@@ -127,6 +127,8 @@ uv run --no-sync deadcode .
 uv run --no-sync privata .
 uv run --no-sync wanna-split .
 cargo run --release -- check .
+uv run --no-sync tach-signatures git --base origin/master --mode enforce --bump minor \
+  --version-hook python --hook-arg scripts/check_release_policy.py
 ```
 
 To add a test, make a `tests/fixtures/<name>/` folder with a `before.py`, an
