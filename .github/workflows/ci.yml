@@ -100,6 +100,8 @@ jobs:
             command: deadcode .
           - name: privata
             command: privata .
+          - name: wanna-split
+            command: wanna-split .
     steps:
       - uses: actions/checkout@v7
         with:

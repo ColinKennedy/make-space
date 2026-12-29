@@ -53,6 +53,15 @@ _FORMATTERS = types.MappingProxyType(
 )
 
 
+def _create_parser() -> argparse.ArgumentParser:
+    """Describe the command-line options of this script."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", type=pathlib.Path, help="The make-space executable.")
+    parser.add_argument("formatter", choices=tuple(_FORMATTERS))
+
+    return parser
+
+
 def _parse_arguments(text: tuple[str, ...]) -> tuple[pathlib.Path, str]:
     """Find the command to test and the name of the formatter to test it with.
 
@@ -63,10 +72,7 @@ def _parse_arguments(text: tuple[str, ...]) -> tuple[pathlib.Path, str]:
         The absolute path of the command, and a key of ``_FORMATTERS``.
 
     """
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", type=pathlib.Path, help="The make-space executable.")
-    parser.add_argument("formatter", choices=tuple(_FORMATTERS))
-    namespace = parser.parse_args(text)
+    namespace = _create_parser().parse_args(text)
 
     return namespace.command.resolve(), namespace.formatter
 
@@ -84,21 +90,37 @@ def _is_valid(source: bytes) -> bool:
     return True
 
 
-def _copy_corpus(destination: pathlib.Path, every: int) -> None:
-    """Copy our fixtures and some of the standard library into ``destination``."""
-    library = tuple(
+def _find_library_files() -> tuple[pathlib.Path, ...]:
+    """Get the sorted Python files of the standard library, without installed packages."""
+    return tuple(
         path
         for path in sorted(pathlib.Path(sysconfig.get_path("stdlib")).rglob("*.py"))
         if _THIRD_PARTY_FOLDER not in path.parts
     )
-    origins = (*sorted(_FIXTURES.rglob("*.py")), *library[::every])
 
+
+def _copy_valid(origins: tuple[pathlib.Path, ...], destination: pathlib.Path) -> None:
+    """Copy each of ``origins`` that this Python can parse into ``destination``.
+
+    Args:
+        origins: The files to copy. Files with the same name don't overwrite each
+            other, because each copy is prefixed with its index and folder name.
+        destination: The folder to add the copies to.
+
+    """
     for index, origin in enumerate(origins):
         source = origin.read_bytes()
 
         if _is_valid(source):
             name = f"{index}_{origin.parent.name}_{origin.name}"
             (destination / name).write_bytes(source)
+
+
+def _copy_corpus(destination: pathlib.Path, every: int) -> None:
+    """Copy our fixtures and some of the standard library into ``destination``."""
+    library = _find_library_files()
+    origins = (*sorted(_FIXTURES.rglob("*.py")), *library[::every])
+    _copy_valid(origins, destination)
 
 
 def _read(folder: pathlib.Path) -> _Texts:
