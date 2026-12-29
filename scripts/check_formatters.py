@@ -37,27 +37,31 @@ class _Formatter(typing.NamedTuple):
     every: int
 
 
-_FORMATTERS = types.MappingProxyType(
-    {
-        "autopep8": _Formatter(
-            ("autopep8", "--in-place", "--recursive", "-a", "-a", "--jobs=0"), 10
-        ),
-        "black": _Formatter(("black", "--quiet"), 4),
-        "isort": _Formatter(("isort", "--quiet"), 2),
-        "isort-black": _Formatter(("isort", "--quiet", "--profile=black"), 2),
-        "ruff": _Formatter(("ruff", "format", "--isolated", "--quiet"), 1),
-        "yapf-facebook": _Formatter(("yapf", "-i", "-r", "-p", "--style=facebook"), 20),
-        "yapf-google": _Formatter(("yapf", "-i", "-r", "-p", "--style=google"), 20),
-        "yapf-pep8": _Formatter(("yapf", "-i", "-r", "-p", "--style=pep8"), 20),
-    }
-)
+def _get_formatters() -> types.MappingProxyType[str, _Formatter]:
+    """Get every formatter to compare against, by the name given on the command line."""
+    return types.MappingProxyType(
+        {
+            "autopep8": _Formatter(
+                ("autopep8", "--in-place", "--recursive", "-a", "-a", "--jobs=0"), 10
+            ),
+            "black": _Formatter(("black", "--quiet"), 4),
+            "isort": _Formatter(("isort", "--quiet"), 2),
+            "isort-black": _Formatter(("isort", "--quiet", "--profile=black"), 2),
+            "ruff": _Formatter(("ruff", "format", "--isolated", "--quiet"), 1),
+            "yapf-facebook": _Formatter(
+                ("yapf", "-i", "-r", "-p", "--style=facebook"), 20
+            ),
+            "yapf-google": _Formatter(("yapf", "-i", "-r", "-p", "--style=google"), 20),
+            "yapf-pep8": _Formatter(("yapf", "-i", "-r", "-p", "--style=pep8"), 20),
+        }
+    )
 
 
 def _create_parser() -> argparse.ArgumentParser:
     """Describe the command-line options of this script."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", type=pathlib.Path, help="The make-space executable.")
-    parser.add_argument("formatter", choices=tuple(_FORMATTERS))
+    parser.add_argument("formatter", choices=tuple(_get_formatters()))
 
     return parser
 
@@ -69,7 +73,7 @@ def _parse_arguments(text: tuple[str, ...]) -> tuple[pathlib.Path, str]:
         text: Raw user input, e.g. ``("target/release/make-space", "black")``.
 
     Returns:
-        The absolute path of the command, and a key of ``_FORMATTERS``.
+        The absolute path of the command, and a key of ``_get_formatters()``.
 
     """
     namespace = _create_parser().parse_args(text)
@@ -195,7 +199,7 @@ def main(text: tuple[str, ...]) -> int:
 
     """
     command, name = _parse_arguments(text)
-    formatter = _FORMATTERS[name]
+    formatter = _get_formatters()[name]
 
     with tempfile.TemporaryDirectory() as directory:
         folder = pathlib.Path(directory)

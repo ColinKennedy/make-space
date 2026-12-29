@@ -125,6 +125,7 @@ uv run --no-sync ruff format --check .
 uv run --no-sync mypy --strict .
 uv run --no-sync deadcode .
 uv run --no-sync privata .
+uv run --no-sync colint .
 uv run --no-sync wanna-split .
 cargo run --release -- check .
 ```

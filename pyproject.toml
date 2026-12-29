@@ -34,6 +34,7 @@ strip = true
 # purpose, so no tool may check them.
 [dependency-groups]
 dev = [
+    "colint~=0.22.0",
     "lapsed",
     "mypy",
     "privatable~=0.16.1",
@@ -49,6 +50,12 @@ formatters = { requires-python = ">=3.11" }
 
 [tool.deadcode]
 exclude = [".venv", "target", "tests/fixtures"]
+
+[tool.colint]
+strict = true
+
+[tool.colint.lint.per-file-ignores]
+"tests/fixtures/**" = ["ALL"]
 
 # This repository builds make-space, so it checks itself with `cargo run`
 [tool.make-space]

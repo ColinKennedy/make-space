@@ -96,10 +96,6 @@ jobs:
             command: ruff format --check .
           - name: mypy --strict
             command: mypy --strict .
-          - name: lapsed (deadcode)
-            command: deadcode .
-          - name: privata
-            command: privata .
           - name: wanna-split
             command: wanna-split .
     steps:
@@ -122,6 +118,47 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       # The make-space of this pull request, not an older release
       - run: cargo run --locked --release -- check .
+
+  deadcode:
+    name: lapsed (deadcode)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv run --locked --only-group dev deadcode .
+
+  privata:
+    name: privata
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv run --locked --only-group dev privata .
+
+  colint:
+    name: colint
+    # Only after both pass. It is skipped if either of them fails
+    needs: [deadcode, privata]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv run --locked --only-group dev colint .
 
   corpus:
     name: Format the standard library
