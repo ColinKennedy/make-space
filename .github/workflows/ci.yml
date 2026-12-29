@@ -111,6 +111,18 @@ jobs:
           python-version: "3.13"
       - run: uv run --locked --only-group dev ${{ matrix.command }}
 
+  make-space:
+    name: make-space
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      # The make-space of this pull request, not an older release
+      - run: cargo run --locked --release -- check .
+
   corpus:
     name: Format the standard library
     runs-on: ubuntu-latest

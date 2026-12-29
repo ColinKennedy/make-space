@@ -50,6 +50,10 @@ formatters = { requires-python = ">=3.11" }
 [tool.deadcode]
 exclude = [".venv", "target", "tests/fixtures"]
 
+# This repository builds make-space, so it checks itself with `cargo run`
+[tool.make-space]
+extend-exclude = ["tests/fixtures"]
+
 [tool.mypy]
 strict = true
 python_version = "3.11"
